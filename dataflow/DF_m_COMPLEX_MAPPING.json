@@ -1,0 +1,264 @@
+{
+	"name": "DF_m_COMPLEX_MAPPING",
+	"properties": {
+		"description": "Migrated from Informatica PowerCenter mapping m_COMPLEX_MAPPING (folder 'GB8_ Training'). SCD2 + SCD1 + same-day overwrite on TGT_EMP_COMPLEX_MAP with salary validation.",
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"name": "SQEmpScdPractice",
+					"description": "SQ_EMP_SCD_PRACTICE (source EMP_SCD_PRACTICE, default query, no filter)"
+				},
+				{
+					"name": "LkpTgtEmpComplexMap",
+					"description": "LKPTRANS lookup source (TGT_EMP_COMPLEX_MAP WHERE FLAG = 1)"
+				}
+			],
+			"sinks": [
+				{
+					"name": "InsertEmpComplexMap",
+					"description": "INSERT_EMP_COMPLEX_MAP"
+				},
+				{
+					"name": "UpdateEmpComplexMap1",
+					"description": "UPDATE_EMP_COMPLEX_MAP1"
+				},
+				{
+					"name": "Scd1EmpComplexMap2",
+					"description": "SCD1_EMP_COMPLEX_MAP2"
+				},
+				{
+					"name": "SameDayEmpComplexMap3",
+					"description": "SAMEDAY_EMP_COMPLEX_MAP3"
+				},
+				{
+					"name": "ErrorEmpComplexMap11",
+					"description": "ERROR_EMP_COMPLEX_MAP11 (ERROR() rows -> log file, never loaded to the table)"
+				}
+			],
+			"transformations": [
+				{
+					"name": "SrcRowOrder"
+				},
+				{
+					"name": "LkpPorts"
+				},
+				{
+					"name": "LkpTrans"
+				},
+				{
+					"name": "ExpTransChecksum"
+				},
+				{
+					"name": "ExpTrans"
+				},
+				{
+					"name": "RtrTrans"
+				},
+				{
+					"name": "SortInsertRows"
+				},
+				{
+					"name": "ExpTrans1Seq"
+				},
+				{
+					"name": "ExpTrans1"
+				},
+				{
+					"name": "ExpTrans1UpdDate"
+				},
+				{
+					"name": "UpdTrans"
+				},
+				{
+					"name": "ExpTrans2"
+				},
+				{
+					"name": "UpdTrans1"
+				},
+				{
+					"name": "ExpTrans3"
+				},
+				{
+					"name": "UpdTrans2"
+				},
+				{
+					"name": "ExpTrans4"
+				},
+				{
+					"name": "UpdTrans3"
+				},
+				{
+					"name": "ExpTrans5"
+				},
+				{
+					"name": "ErrorRows"
+				}
+			],
+			"scriptLines": [
+				"parameters{",
+				"     maxSk as string ('0'),",
+				"     sessStartTime as string ('1900-01-01 00:00:00'),",
+				"     sysDate as string ('1900-01-01'),",
+				"     checksumUpper as boolean (false()),",
+				"     errorFileName as string ('ERROR_EMP_COMPLEX_MAP.csv')",
+				"}",
+				"source(output(",
+				"          EMPLOYEE_ID as decimal(6,0),",
+				"          FIRST_NAME as string,",
+				"          LAST_NAME as string,",
+				"          EMAIL as string,",
+				"          PHONE_NUMBER as string,",
+				"          HIRE_DATE as timestamp,",
+				"          JOB_ID as string,",
+				"          SALARY as decimal(8,2),",
+				"          COMMISSION_PCT as decimal(2,2),",
+				"          MANAGER_ID as decimal(6,0),",
+				"          DEPARTMENT_ID as decimal(4,0)",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false) ~> SQEmpScdPractice",
+				"source(output(",
+				"          SK as decimal(10,0),",
+				"          EMPLOYEE_ID as decimal(6,0),",
+				"          EMAIL as string,",
+				"          PHONE_NUMBER as string,",
+				"          CHECK_SUM as string,",
+				"          UPDATE_DATE as timestamp",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false) ~> LkpTgtEmpComplexMap",
+				"SQEmpScdPractice keyGenerate(output(SRC_ROW_NUM as long),",
+				"     startAt: 1L,",
+				"     stepValue: 1L) ~> SrcRowOrder",
+				"LkpTgtEmpComplexMap select(mapColumn(",
+				"          LKP_SK = SK,",
+				"          LKP_EMPLOYEE_ID1 = EMPLOYEE_ID,",
+				"          LKP_EMAIL1 = EMAIL,",
+				"          LKP_PHONE_NUMBER1 = PHONE_NUMBER,",
+				"          LKP_CHECK_SUM = CHECK_SUM,",
+				"          LKP_UPDATE_DATE = UPDATE_DATE",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> LkpPorts",
+				"SrcRowOrder, LkpPorts lookup(EMPLOYEE_ID == LKP_EMPLOYEE_ID1,",
+				"     multiple: false,",
+				"     pickup: 'any',",
+				"     broadcast: 'auto')~> LkpTrans",
+				"LkpTrans derive(v_CHECKSUM = md5(concat(coalesce(FIRST_NAME, ''), coalesce(LAST_NAME, ''), coalesce(toString(HIRE_DATE, 'MM/dd/yyyy HH:mm:ss.SSSSSS'), ''), coalesce(JOB_ID, ''), coalesce(iif(instr(toString(SALARY), '.') > 0, regexReplace(regexReplace(toString(SALARY), '0+$', ''), '[.]$', ''), toString(SALARY)), ''), coalesce(iif(instr(toString(COMMISSION_PCT), '.') > 0, regexReplace(regexReplace(toString(COMMISSION_PCT), '0+$', ''), '[.]$', ''), toString(COMMISSION_PCT)), ''), coalesce(iif(instr(toString(MANAGER_ID), '.') > 0, regexReplace(regexReplace(toString(MANAGER_ID), '0+$', ''), '[.]$', ''), toString(MANAGER_ID)), ''), coalesce(iif(instr(toString(DEPARTMENT_ID), '.') > 0, regexReplace(regexReplace(toString(DEPARTMENT_ID), '0+$', ''), '[.]$', ''), toString(DEPARTMENT_ID)), '')))) ~> ExpTransChecksum",
+				"ExpTransChecksum derive(o_CHECKSUM = iif($checksumUpper, upper(v_CHECKSUM), v_CHECKSUM),",
+				"          o_FLAG = iif(isNull(LKP_EMPLOYEE_ID1), 'INSERT', iif(upper(v_CHECKSUM) != upper(LKP_CHECK_SUM) && toString(LKP_UPDATE_DATE, 'yyyy-MM-dd') != $sysDate, 'UPDATE', iif(upper(v_CHECKSUM) != upper(LKP_CHECK_SUM) && toString(LKP_UPDATE_DATE, 'yyyy-MM-dd') == $sysDate, 'SAMEDAY', iif(EMAIL != LKP_EMAIL1 || PHONE_NUMBER != LKP_PHONE_NUMBER1, 'SCD1', 'NOCHANGE')))),",
+				"          ERROR_FLAG = iif(SALARY < 2500, 'FAIL', 'PASS')) ~> ExpTrans",
+				"ExpTrans split(o_FLAG == 'INSERT' || o_FLAG == 'UPDATE',",
+				"     o_FLAG == 'UPDATE',",
+				"     o_FLAG == 'SCD1',",
+				"     o_FLAG == 'SAMEDAY',",
+				"     ERROR_FLAG == 'FAIL',",
+				"     disjoint: false) ~> RtrTrans@(grpInsert, grpUpdate, grpScd1, grpSameDay, grpErrorRecord, grpDefault1)",
+				"RtrTrans@grpInsert sort(asc(SRC_ROW_NUM, true)) ~> SortInsertRows",
+				"SortInsertRows keyGenerate(output(V_SEQ as long),",
+				"     startAt: 1L,",
+				"     stepValue: 1L) ~> ExpTrans1Seq",
+				"ExpTrans1Seq derive(O_SEQ = V_SEQ + toLong($maxSk),",
+				"          FLAG = 1,",
+				"          START_DATE = toTimestamp($sessStartTime, 'yyyy-MM-dd HH:mm:ss')) ~> ExpTrans1",
+				"ExpTrans1 derive(UPDATE_DATE = START_DATE) ~> ExpTrans1UpdDate",
+				"ExpTrans1UpdDate select(mapColumn(",
+				"          SK = O_SEQ,",
+				"          EMPLOYEE_ID,",
+				"          FIRST_NAME,",
+				"          LAST_NAME,",
+				"          EMAIL,",
+				"          PHONE_NUMBER,",
+				"          HIRE_DATE,",
+				"          JOB_ID,",
+				"          SALARY,",
+				"          COMMISSION_PCT,",
+				"          MANAGER_ID,",
+				"          DEPARTMENT_ID,",
+				"          CHECK_SUM = o_CHECKSUM,",
+				"          START_DATE,",
+				"          UPDATE_DATE,",
+				"          FLAG",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> UpdTrans",
+				"RtrTrans@grpUpdate derive(FLAG = 0,",
+				"          END_DATE = toTimestamp($sessStartTime, 'yyyy-MM-dd HH:mm:ss')) ~> ExpTrans2",
+				"ExpTrans2 select(mapColumn(",
+				"          SK = LKP_SK,",
+				"          FLAG,",
+				"          END_DATE,",
+				"          SRC_ROW_NUM",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> UpdTrans1",
+				"RtrTrans@grpScd1 derive(END_DATE = toTimestamp($sessStartTime, 'yyyy-MM-dd HH:mm:ss')) ~> ExpTrans3",
+				"ExpTrans3 select(mapColumn(",
+				"          SK = LKP_SK,",
+				"          EMAIL,",
+				"          PHONE_NUMBER,",
+				"          UPDATE_DATE = END_DATE,",
+				"          SRC_ROW_NUM",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> UpdTrans2",
+				"RtrTrans@grpSameDay derive(UPDATE_DATE = toTimestamp($sessStartTime, 'yyyy-MM-dd HH:mm:ss')) ~> ExpTrans4",
+				"ExpTrans4 select(mapColumn(",
+				"          SK = LKP_SK,",
+				"          FIRST_NAME,",
+				"          LAST_NAME,",
+				"          EMAIL,",
+				"          PHONE_NUMBER,",
+				"          HIRE_DATE,",
+				"          JOB_ID,",
+				"          SALARY,",
+				"          COMMISSION_PCT,",
+				"          MANAGER_ID,",
+				"          DEPARTMENT_ID,",
+				"          CHECK_SUM = o_CHECKSUM,",
+				"          UPDATE_DATE,",
+				"          SRC_ROW_NUM",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> UpdTrans3",
+				"RtrTrans@grpErrorRecord derive(ERROR_MESSAGE = concat('INVALID SALARY ', '', ' FOR EMPLOYEE_ID ', coalesce(iif(instr(toString(EMPLOYEE_ID), '.') > 0, regexReplace(regexReplace(toString(EMPLOYEE_ID), '0+$', ''), '[.]$', ''), toString(EMPLOYEE_ID)), '')),",
+				"          SESSION_START_TIME = $sessStartTime) ~> ExpTrans5",
+				"ExpTrans5 select(mapColumn(",
+				"          EMPLOYEE_ID,",
+				"          SALARY,",
+				"          ERROR_MESSAGE,",
+				"          SESSION_START_TIME",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> ErrorRows",
+				"UpdTrans sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     truncate: true,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> InsertEmpComplexMap",
+				"UpdTrans1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     truncate: true,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> UpdateEmpComplexMap1",
+				"UpdTrans2 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     truncate: true,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> Scd1EmpComplexMap2",
+				"UpdTrans3 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     truncate: true,",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> SameDayEmpComplexMap3",
+				"ErrorRows sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     partitionFileNames:[($errorFileName)],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     partitionBy('hash', 1)) ~> ErrorEmpComplexMap11"
+			]
+		}
+	}
+}
